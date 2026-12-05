@@ -350,3 +350,6 @@ input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .update-bar, .install-bar { position: fixed; z-index: 85; top: calc(var(--top-h) + 10px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; background: var(--surface3); border: 1px solid var(--accent); border-radius: 999px; box-shadow: var(--shadow); font-size: 13.5px; white-space: nowrap; }
 .print-root { display: none; }
+.group > h3 { font-size: 14px; margin: 12px 0 4px; }
+.group .ab-body { padding-bottom: 8px; }
+.hint.warn { color: var(--warn); }
