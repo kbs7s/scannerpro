@@ -22,6 +22,7 @@ import { ocrPage, saveEditedText, langAvailability, OCR_LANGS, ocrStatus, termin
 import { initArchive, renderLibrary, editDocProperties, catLabel, categories } from './archive.js';
 import { storageInfo, requestPersistence, downloadBackup, restoreBackup, clearCaches, deleteAllData, blobsUsage } from './storage.js';
 import { openPrintDialog } from './print.js';
+import { autoBackupSupported, initAutoBackup, getFolder, getStatus as autoBackupStatus, folderPermission, chooseFolder, runBackup } from './autobackup.js';
 import { runBatch } from './batch.js';
 import { openScannerPanel } from './bridge.js';
 import { openDiagnostics } from './diagnostics.js';
@@ -55,6 +56,8 @@ async function boot() {
   await restoreSession();
   launchQueueHandler();
   checkStorageWarnings();
+  initAutoBackup(() => settings.autoBackup);
+  checkAutoBackupPermission();
 }
 
 function applyTheme() {
@@ -970,6 +973,19 @@ function updateStatus() {
   $('#st-current').textContent = p ? t('status.current', { n: state.cur + 1 }) : '';
   $('#st-res').textContent = p ? `${p.procW || p.origW}×${p.procH || p.origH}px` : '';
 }
+// After a restart the browser forgets folder permission; ask the user once with a click (a prompt needs a gesture).
+async function checkAutoBackupPermission() {
+  if (!settings.autoBackup || !autoBackupSupported()) return;
+  const dir = await getFolder();
+  if (!dir) return;
+  const st = await folderPermission(dir);
+  if (st === 'granted') { runBackup().catch(() => {}); return; }
+  toast(t('ab.needPermission'), 'warn', { ms: 20000, action: { label: t('ab.allow'), fn: async () => {
+    if ((await folderPermission(dir, true)) === 'granted') { const r = await runBackup(); toast(r.written ? t('ab.done', { n: r.written }) : t('ab.upToDate'), 'ok'); }
+    else toast(t('ab.permissionDenied'), 'warn');
+  } } });
+}
+
 // Ask once per session, right after the first save, that the browser never evicts saved documents.
 let persistTried = false;
 bus.on('doc-saved', async () => {
@@ -1066,6 +1082,33 @@ async function openSettings(initialTab = 'general') {
         try { const r = await restoreBackup(f, { asCopy: false, onProgress: (x) => prog.set(x) }); toast(t('backup.restored', { docs: r.docs.length, pages: r.pages }), 'ok'); fillSt(); renderLibrary(); applyTheme(); }
         catch (e) { errorToast(e); } finally { prog.close(); }
       };
+      // automatic backup to a folder
+      const ab = h('div', { class: 'group' }, h('h3', {}, t('ab.title')), h('p', { class: 'hint' }, t('ab.explain')));
+      const fillAb = async () => {
+        ab.querySelectorAll('.ab-body').forEach((x) => x.remove());
+        const body = h('div', { class: 'ab-body' }); ab.append(body);
+        if (!autoBackupSupported()) { body.append(h('p', { class: 'hint warn' }, t('ab.unsupported'))); return; }
+        const dir = await getFolder(); const st = await autoBackupStatus(); const perm = await folderPermission(dir);
+        const kv = h('dl', { class: 'kv' });
+        kv.append(h('dt', {}, t('ab.folder')), h('dd', {}, dir ? dir.name : t('ab.noFolder')));
+        if (st.lastRunAt) kv.append(h('dt', {}, t('ab.last')), h('dd', {}, fmtDate(st.lastRunAt) + ' · ' + t('ab.files', { n: st.files || 0 })));
+        if (st.error) kv.append(h('dt', {}, '⚠'), h('dd', {}, t('ab.error', { msg: st.error })));
+        const en = h('input', { type: 'checkbox', checked: !!settings.autoBackup, disabled: !dir });
+        en.onchange = async () => { settings.autoBackup = en.checked; if (en.checked) await doRun(); };
+        const doRun = async () => {
+          const d = await getFolder(); if (!d) return;
+          if ((await folderPermission(d, true)) !== 'granted') { toast(t('ab.permissionDenied'), 'warn'); fillAb(); return; }
+          const p = new Progress(t('backup.creating'), { cancellable: false });
+          try { const r = await runBackup({ onProgress: (x) => p.set(x) }); toast(r.written ? t('ab.done', { n: r.written }) : t('ab.upToDate'), 'ok'); }
+          catch (e) { errorToast(e); } finally { p.close(); fillAb(); fillSt(); }
+        };
+        body.append(kv, h('label', { class: 'switch' }, en, h('span', {}, t('ab.enable'))),
+          h('div', { class: 'row-btns' },
+            h('button', { type: 'button', class: 'btn' + (dir ? '' : ' primary'), onclick: async () => { try { if (await chooseFolder()) { settings.autoBackup = true; await doRun(); } } catch (e) { errorToast(e); } fillAb(); } }, icon('folder-open'), dir ? t('ab.change') : t('ab.choose')),
+            dir ? h('button', { type: 'button', class: 'btn', onclick: doRun }, icon(perm === 'granted' ? 'refresh-cw' : 'shield-check'), perm === 'granted' ? t('ab.runNow') : t('ab.allow')) : ''));
+      };
+      fillAb();
+      panes.storage.append(ab);
       panes.storage.append(stInfo, h('p', { class: 'hint' }, t('storage.explain')),
         h('div', { class: 'btn-col' },
           h('button', { type: 'button', class: 'btn primary', onclick: async () => { const p = new Progress(t('backup.creating'), { cancellable: false }); try { const n = await downloadBackup(null, null, { onProgress: (x) => p.set(x) }); toast(t('backup.saved', { size: fmtBytes(n) }), 'ok'); fillSt(); } catch (e) { errorToast(e); } finally { p.close(); } } }, icon('download'), t('backup.exportAll')),
