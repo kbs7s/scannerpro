@@ -17,6 +17,7 @@ node tests/camera-test.mjs                 # camera scan with Chromium's simulat
 node tests/diagnostics-test.mjs            # in-app diagnostic checks + language switch
 node tests/bridge-escl-test.mjs            # scanner bridge against a mock eSCL scanner
 node tests/local-offline-test.mjs          # downloaded copy: works with the starter closed and no network
+node tests/autobackup-test.mjs             # automatic backup to a folder
 ```
 
 Test images are generated, not real photos: `doc-photo.jpg` is a bilingual (Arabic/English) "medical report" drawn with the Cairo font, then placed in perspective on a dark background with uneven lighting and a shadow. Its true corner positions are stored in `doc-photo.corners.json`. `doc-skew.png` is a flat page rotated by exactly 4°.
@@ -58,6 +59,9 @@ Against a mock eSCL scanner: CORS allows the GitHub Pages site and refuses other
 
 ### Downloaded copy, fully offline (`tests/local-offline-test.mjs`), 7 of 7 passed (27 November 2026)
 The app was started from `run-local/server.js`, a photo was scanned and OCR'd, and all files were cached. Then the starter was stopped and the browser was reopened with the network switched off. The app opened, the saved document and its OCR text were still there, OCR ran again in Arabic and English, and a PDF was exported. The full `tests/e2e.mjs` suite also passed 24 of 24 when served by the starter. The Windows `.bat` and macOS `.command` starters were not run (no Windows or Mac available); the Linux starter was.
+
+### Automatic folder backup (`tests/autobackup-test.mjs`), 6 of 6 passed (5 December 2026)
+Headless Chromium cannot show the real "choose folder" window, so the test gave the app a browser-private folder, which has the same programming interface. The first backup wrote the document as a 145 KB `.sspz` file; a second run with no changes wrote nothing; after renaming the document, the backup updated by itself within about 15 seconds and replaced the old file; the written file restored as a document; and Settings → Storage showed the folder. The full `tests/e2e.mjs` suite still passed 24 of 24. **Not tested:** the real folder picker and the permission prompt after a browser restart, which need a person at a real Chrome or Edge window.
 
 ## Bugs found by these tests and fixed
 

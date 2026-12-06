@@ -72,6 +72,7 @@ No build step, bundler or `npm install` is needed. All paths are relative, so th
 
 - Every document, page, edit and OCR result is saved automatically inside your browser on your device (IndexedDB). Nothing is uploaded. After the first save the app asks the browser to keep this data permanently so it isn't cleared when space runs low.
 - After the first visit, the whole app, including the OCR models, is stored for offline use. You can turn off Wi-Fi and mobile data and keep scanning, running OCR and exporting PDFs.
+- **Automatic backup to a folder** (Chrome and Edge on a computer): in **Settings → Storage**, choose a folder once. From then on every document is saved there as its own `.sspz` file a few seconds after each change, and when you leave the app. After restarting the browser, the app asks once for permission to keep writing to that folder. Safari, Firefox and phones don't allow this, so use manual backups there.
 - To keep a copy outside the browser, use **Save** (one project as a `.sspz` file) or **Settings → Storage → Backup** (everything as a `.zip`). Open either file later to restore.
 
 ### Run it on your own computer (no website, no internet)

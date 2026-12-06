@@ -44,6 +44,7 @@ export const DEFAULTS = {
   bridgeUrl: 'http://127.0.0.1:7800',
   // misc
   askRestore: true,
+  autoBackup: false,
   debug: false,
 };
 
